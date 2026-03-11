@@ -1,0 +1,24 @@
+import * as dotenv from 'dotenv';
+import * as path from 'path';
+dotenv.config({ path: path.join(__dirname, '..', '..', '..', '.env') });
+
+import { Logger } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { MicroserviceOptions, Transport } from '@nestjs/microservices';
+import { AuditModule } from './audit.module';
+
+async function bootstrap() {
+  const app = await NestFactory.createMicroservice<MicroserviceOptions>(
+    AuditModule,
+    {
+      transport: Transport.NATS,
+      options: {
+        servers: [process.env.NATS_URL || 'nats://localhost:4222'],
+      },
+    },
+  );
+
+  await app.listen();
+  Logger.log('Audit Service corriendo y conectado a NATS', 'Bootstrap');
+}
+bootstrap();

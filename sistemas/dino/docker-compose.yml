@@ -1,0 +1,38 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: stg-dino-backend
+    restart: unless-stopped
+    ports:
+      - '6001:6001'
+    environment:
+      SYSTEM_SLUG: dino
+      SYSTEM_SCHEMA: dino
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      AUTH_SERVICE_URL: http://stg-gateway:4000
+      PORT: 6001
+    networks:
+      - systemgolach_default
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: stg-dino-frontend
+    restart: unless-stopped
+    ports:
+      - '5001:5001'
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:6001/api/s/dino
+      NEXT_PUBLIC_BASE_PATH: /s/dino
+      PORT: 5001
+    depends_on:
+      - backend
+    networks:
+      - systemgolach_default
+
+networks:
+  systemgolach_default:
+    external: true

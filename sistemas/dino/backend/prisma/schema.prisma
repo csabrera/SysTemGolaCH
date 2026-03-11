@@ -1,0 +1,12 @@
+generator client {
+  provider      = "prisma-client-js"
+  output        = "../generated/prisma"
+  moduleFormat  = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Tablas de ejemplo para el sistema
+// El desarrollador agrega sus modelos de negocio aqui

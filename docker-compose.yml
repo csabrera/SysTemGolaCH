@@ -1,0 +1,152 @@
+services:
+  # --- Base de datos ---
+  postgres:
+    image: postgres:16-alpine
+    container_name: stg-postgres
+    restart: unless-stopped
+    ports:
+      - '5432:5432'
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # --- Message broker ---
+  nats:
+    image: nats:2-alpine
+    container_name: stg-nats
+    restart: unless-stopped
+    ports:
+      - '4222:4222'
+      - '8222:8222'
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://localhost:8222/healthz || exit 1']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # --- Proxy reverso ---
+  nginx:
+    image: nginx:alpine
+    container_name: stg-nginx
+    restart: unless-stopped
+    ports:
+      - '80:80'
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d/systems:/etc/nginx/conf.d/systems:ro
+    depends_on:
+      - gateway
+      - frontend
+
+  # --- Gateway ---
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    container_name: stg-gateway
+    restart: unless-stopped
+    ports:
+      - '4000:4000'
+    environment:
+      NATS_URL: nats://nats:4222
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://localhost:80}
+      PORT: 4000
+    depends_on:
+      nats:
+        condition: service_healthy
+
+  # --- Auth Service ---
+  auth-service:
+    build:
+      context: .
+      dockerfile: services/auth-service/Dockerfile
+    container_name: stg-auth
+    restart: unless-stopped
+    environment:
+      NATS_URL: nats://nats:4222
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      JWT_SECRET: ${JWT_SECRET}
+      SUPER_ADMIN_DOC_TYPE: ${SUPER_ADMIN_DOC_TYPE}
+      SUPER_ADMIN_DOC_NUMBER: ${SUPER_ADMIN_DOC_NUMBER}
+      SUPER_ADMIN_PASSWORD: ${SUPER_ADMIN_PASSWORD}
+      SUPER_ADMIN_FIRST_NAME: ${SUPER_ADMIN_FIRST_NAME}
+      SUPER_ADMIN_LAST_NAME: ${SUPER_ADMIN_LAST_NAME}
+      SUPER_ADMIN_MOTHER_LAST_NAME: ${SUPER_ADMIN_MOTHER_LAST_NAME}
+    depends_on:
+      nats:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
+  # --- User Service ---
+  user-service:
+    build:
+      context: .
+      dockerfile: services/user-service/Dockerfile
+    container_name: stg-user
+    restart: unless-stopped
+    environment:
+      NATS_URL: nats://nats:4222
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    depends_on:
+      nats:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
+  # --- System Service ---
+  system-service:
+    build:
+      context: .
+      dockerfile: services/system-service/Dockerfile
+    container_name: stg-system
+    restart: unless-stopped
+    environment:
+      NATS_URL: nats://nats:4222
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    depends_on:
+      nats:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
+  # --- Audit Service ---
+  audit-service:
+    build:
+      context: .
+      dockerfile: services/audit-service/Dockerfile
+    container_name: stg-audit
+    restart: unless-stopped
+    environment:
+      NATS_URL: nats://nats:4222
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    depends_on:
+      nats:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
+  # --- Frontend ---
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    container_name: stg-frontend
+    restart: unless-stopped
+    ports:
+      - '3000:3000'
+    environment:
+      NEXT_PUBLIC_API_URL: http://gateway:4000
+    depends_on:
+      - gateway
+
+volumes:
+  postgres_data:

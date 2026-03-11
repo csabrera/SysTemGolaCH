@@ -1,0 +1,23 @@
+{
+  "name": "systemgolach",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SysTemGolaCH - Plataforma multi-tenant de gestion de sistemas",
+  "workspaces": [
+    "shared",
+    "gateway",
+    "services/*",
+    "frontend"
+  ],
+  "scripts": {
+    "dev:gateway": "npm run start:dev -w gateway",
+    "dev:auth": "npm run start:dev -w services/auth-service",
+    "dev:user": "npm run start:dev -w services/user-service",
+    "dev:system": "npm run start:dev -w services/system-service",
+    "dev:audit": "npm run start:dev -w services/audit-service",
+    "dev:frontend": "npm run dev -w frontend"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
